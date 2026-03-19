@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Sentinel Track | Enterprise</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body, html { height: 100%; margin: 0; overflow: hidden; }
+        #map { height: 100%; width: 100%; z-index: 0; }
+        .leaflet-container { background: #121212 !important; }
+        .pulse-marker { background: #facc15; border: 2px solid black; border-radius: 50%; box-shadow: 0 0 12px #facc15; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0px rgba(250, 204, 21, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(250, 204, 21, 0); } 100% { box-shadow: 0 0 0 0px rgba(250, 204, 21, 0); } }
+        #side-menu { transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1); z-index: 3000; }
+        .menu-section { display: none; }
+        .menu-section.active { display: block; }
+        #side-menu::-webkit-scrollbar { width: 0px; }
+    </style>
+</head>
+<body class="bg-[#121212] text-white font-sans">
+
+    <div id="side-menu" class="fixed top-0 left-0 h-full w-80 bg-black/95 backdrop-blur-xl border-r border-yellow-400/50 shadow-2xl transform -translate-x-full p-6 overflow-y-auto">
+        <div class="flex justify-between items-center mb-8 border-b border-gray-800 pb-4">
+            <h2 class="text-yellow-400 font-black italic text-xl tracking-tighter uppercase">MENU <span class="text-white">SENTINEL</span></h2>
+            <button onclick="toggleMenu()" class="text-gray-500 hover:text-white transition">✕</button>
+        </div>
+
+        <div class="space-y-3">
+            <button onclick="showTab('cerca')" class="w-full flex items-center justify-between p-4 bg-gray-900 rounded-2xl hover:bg-yellow-400 hover:text-black transition group">
+                <span class="font-bold uppercase text-[10px] tracking-widest">⭕ Cerca Eletrônica</span>
+                <span class="text-gray-500 group-hover:text-black">❯</span>
+            </button>
+            <div id="tab-cerca" class="menu-section p-4 bg-gray-900/50 rounded-2xl space-y-4 mb-4">
+                <div>
+                    <label class="text-[9px] text-gray-500 uppercase font-bold">Raio (Metros)</label>
+                    <input type="number" id="input-raio" value="500" onchange="atualizarCercaConfig()" class="w-full bg-black border border-gray-700 p-3 rounded-xl mt-1 text-white outline-none focus:border-yellow-400">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-[8px] text-gray-600 uppercase font-bold">Início Alerta</label>
+                        <input type="time" id="hora-inicio" value="00:00" class="w-full bg-black border border-gray-700 p-2 rounded-xl text-xs">
+                    </div>
+                    <div>
+                        <label class="text-[8px] text-gray-600 uppercase font-bold">Fim Alerta</label>
+                        <input type="time" id="hora-fim" value="23:59" class="w-full bg-black border border-gray-700 p-2 rounded-xl text-xs">
+                    </div>
+                </div>
+                <p class="text-[8px] text-gray-500 italic">* Alerta visual ativo se o veículo sair do raio no horário definido.</p>
+            </div>
+
+            <button onclick="showTab('financeiro')" class="w-full flex items-center justify-between p-4 bg-gray-900 rounded-2xl hover:bg-green-500 hover:text-white transition group">
+                <span class="font-bold uppercase text-[10px] tracking-widest">💰 Financeiro</span>
+                <span class="text-gray-500 group-hover:text-black">❯</span>
+            </button>
+            <div id="tab-financeiro" class="menu-section p-4 bg-gray-900/50 rounded-2xl text-center">
+                <p class="text-[10px] text-gray-400 mb-1 font-bold uppercase">Status: Em Aberto</p>
+                <p class="text-2xl font-black mb-4">R$ 59,90</p>
+                <button onclick="abrirFinanceiro()" class="w-full py-4 bg-yellow-400 text-black font-black rounded-xl text-[10px] uppercase">Gerar QR Code Pix</button>
+            </div>
+
+            <button onclick="showTab('suporte')" class="w-full flex items-center justify-between p-4 bg-gray-900 rounded-2xl hover:bg-blue-500 hover:text-white transition group">
+                <span class="font-bold uppercase text-[10px] tracking-widest">🛠️ Suporte Direto</span>
+                <span class="text-gray-500 group-hover:text-black">❯</span>
+            </button>
+            <div id="tab-suporte" class="menu-section p-4 bg-gray-900/50 rounded-2xl space-y-3">
+                <button onclick="alert('🔧 Chamado registrado!')" class="w-full p-4 bg-blue-600/20 border border-blue-500/30 rounded-2xl text-[10px] font-bold uppercase">🔧 Manutenção</button>
+                <button onclick="alert('💬 Redirecionando...')" class="w-full p-4 bg-green-500/10 border border-green-500/30 rounded-2xl text-[10px] font-bold uppercase text-green-500">💬 WhatsApp</button>
+            </div>
+        </div>
+    </div>
+
+    <nav class="h-[60px] p-4 border-b-2 border-yellow-400 bg-black flex justify-between items-center relative z-[1000] shadow-xl">
+        <button onclick="toggleMenu()" class="text-yellow-400 text-2xl p-2">☰</button>
+        <h1 class="text-xl font-bold italic tracking-tighter uppercase">SENTINEL <span class="text-yellow-400 text-2xl">TRACK</span></h1>
+        <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse shadow-[0_0_8px_#22c55e]"></div>
+    </nav>
+
+    <div class="relative h-[calc(100vh-60px)] w-full">
+        <div id="map"></div>
+
+        <div class="absolute bottom-6 left-1/2 -translate-x-1/2 w-[95%] max-w-md z-[1000]">
+            <div id="main-card" class="bg-black/90 backdrop-blur-xl border border-yellow-400/30 p-5 rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,1)] transition-colors duration-500">
+                <div class="flex justify-between items-center mb-5 px-2">
+                    <div>
+                        <span id="status-texto" class="text-green-500 text-[10px] font-bold uppercase tracking-widest mb-1 flex items-center gap-1 leading-none">● Protegido</span>
+                        <p class="text-2xl font-black tracking-tighter leading-none" id="placa-display">SENTINEL-26</p>
+                    </div>
+                    <div class="bg-yellow-400 text-black px-4 py-2 rounded-2xl text-center shadow-inner">
+                        <p class="text-[9px] font-bold uppercase leading-none opacity-60">Km/h</p>
+                        <p class="text-2xl font-black" id="vel-display">0</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-3 mb-2">
+                    <button onclick="alert('🔒 Comando de Bloqueio enviado!')" class="flex flex-col items-center gap-1 p-3 bg-red-600/10 border border-red-600/30 rounded-2xl text-red-500 transition">
+                        <span class="text-2xl">🔒</span><span class="text-[8px] font-black uppercase">Bloqueio</span>
+                    </button>
+                    <button onclick="alert('🚨 Alerta de Pânico enviado à Central!')" class="flex flex-col items-center gap-1 p-3 bg-red-600 border border-red-500 rounded-2xl text-white animate-pulse transition">
+                        <span class="text-2xl">⚠️</span><span class="text-[8px] font-black uppercase">Pânico</span>
+                    </button>
+                    <button onclick="compartilharZap()" class="flex flex-col items-center gap-1 p-3 bg-green-600/10 border border-green-600/30 rounded-2xl text-green-500 transition">
+                        <span class="text-2xl">📱</span><span class="text-[8px] font-black uppercase">Zap</span>
+                    </button>
+                    <button onclick="atualizarDados()" class="flex flex-col items-center gap-1 p-3 bg-gray-800 border border-gray-700 rounded-2xl text-gray-400 active:bg-yellow-400 transition">
+                        <span class="text-2xl">🔄</span><span class="text-[8px] font-black uppercase">Mapa</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-financeiro" class="hidden fixed inset-0 bg-black/95 backdrop-blur-md z-[4000] flex items-center justify-center p-6 text-center">
+        <div class="bg-gray-900 border-2 border-yellow-400 p-8 rounded-[3.5rem] w-full max-w-sm shadow-[0_0_60px_rgba(250,204,21,0.2)]">
+            <h2 class="text-yellow-400 font-black italic text-2xl uppercase">SENTINEL <span class="text-white">PAY</span></h2>
+            <div class="bg-white p-3 rounded-3xl my-6 inline-block">
+                <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=SentinelTrackPix" alt="QR Code">
+            </div>
+            <p class="text-3xl font-black mb-6 text-white">R$ 59,90</p>
+            <button onclick="copiarPix()" class="w-full py-4 bg-yellow-400 text-black font-black rounded-2xl uppercase text-[10px] mb-4">Copiar Pix</button>
+            <button onclick="fecharFinanceiro()" class="text-gray-500 text-[9px] uppercase font-bold">Voltar</button>
+            <p id="pix-alert" class="text-green-500 text-[9px] font-bold mt-2 opacity-0">Copiado!</p>
+        </div>
+    </div>
+
+    <script>
+        function toggleMenu() {
+            const menu = document.getElementById('side-menu');
+            menu.style.transform = menu.style.transform === 'translateX(0px)' ? 'translateX(-100%)' : 'translateX(0px)';
+        }
+
+        function showTab(tabName) {
+            document.querySelectorAll('.menu-section').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabName).classList.add('active');
+        }
+
+        // Lógica do Mapa
+        let cercaRaio = 500;
+        const cercaCentro = [-7.115, -34.863]; // Localização fixa para demo
+        const map = L.map('map', { zoomControl: false }).setView(cercaCentro, 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        let cercaVisual = L.circle(cercaCentro, { color: '#facc15', fillColor: '#facc15', fillOpacity: 0.1, weight: 2, dashArray: '5, 10' }).addTo(map);
+        let marker = L.marker(cercaCentro, {icon: L.divIcon({className: 'pulse-marker', iconSize: [16, 16], iconAnchor:[8,8]})}).addTo(map);
+
+        function atualizarCercaConfig() {
+            cercaRaio = document.getElementById('input-raio').value;
+            cercaVisual.setRadius(cercaRaio);
+        }
+
+        // FUNÇÃO PARA RODAR LISO AMANHÃ (SIMULAÇÃO INTELIGENTE)
+        async function atualizarDados() {
+            // Pequeno movimento aleatório em torno do centro para mostrar o sistema vivo
+            const offsetLat = (Math.random() - 0.5) * 0.015; 
+            const offsetLng = (Math.random() - 0.5) * 0.015;
+            const novaLat = cercaCentro[0] + offsetLat;
+            const novaLng = cercaCentro[1] + offsetLng;
+
+            marker.setLatLng([novaLat, novaLng]);
+            map.flyTo([novaLat, novaLng], 15);
+            document.getElementById('vel-display').innerText = Math.floor(Math.random() * 60) + 20;
+
+            // Lógica de Cerca Eletrônica Dinâmica
+            const distancia = L.latLng(novaLat, novaLng).distanceTo(L.latLng(cercaCentro));
+            const statusTexto = document.getElementById('status-texto');
+            const card = document.getElementById('main-card');
+
+            if (distancia > cercaRaio) {
+                statusTexto.innerText = "⚠️ FORA DA CERCA!";
+                statusTexto.classList.replace('text-green-500', 'text-red-500');
+                card.classList.add('border-red-600', 'shadow-[0_0_30px_rgba(220,38,38,0.5)]');
+            } else {
+                statusTexto.innerText = "● PROTEGIDO";
+                statusTexto.classList.replace('text-red-500', 'text-green-500');
+                card.classList.remove('border-red-600', 'shadow-[0_0_30px_rgba(220,38,38,0.5)]');
+            }
+        }
+
+        function abrirFinanceiro() { document.getElementById('modal-financeiro').classList.remove('hidden'); }
+        function fecharFinanceiro() { document.getElementById('modal-financeiro').classList.add('hidden'); }
+        function copiarPix() {
+            navigator.clipboard.writeText("00020126360014BR.GOV.BCB.PIX...").then(() => {
+                const a = document.getElementById('pix-alert');
+                a.classList.remove('opacity-0');
+                setTimeout(() => a.classList.add('opacity-0'), 2000);
+            });
+        }
+        function compartilharZap() { 
+            const p = marker.getLatLng();
+            window.open(`https://wa.me/?text=Localização: https://www.google.com/maps?q=${p.lat},${p.lng}`, '_blank'); 
+        }
+
+        setInterval(atualizarDados, 5000); // Atualiza a cada 5 segundos
+        atualizarDados();
+    </script>
+</body>
+</html>
